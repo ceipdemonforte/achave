@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="gl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>A Chave VR — Xogo popular galego</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101817;color:#eef3eb;font-family:system-ui,Arial;overflow:hidden}
+#hud{position:absolute;z-index:5;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.panel{background:#152522dd;border:1px solid #53675c;border-radius:12px;padding:10px 14px;box-shadow:0 4px 20px #0006}
+#score{font-size:22px;font-weight:800}#message{font-size:14px;max-width:60vw}
+#controls{position:absolute;z-index:6;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:9px;align-items:center;flex-wrap:wrap;justify-content:center}
+button{border:0;border-radius:12px;background:#d3a85d;color:#181b18;padding:12px 16px;font-weight:800;font-size:15px;cursor:pointer}
+button.secondary{background:#253a35;color:#eef3eb;border:1px solid #71877c}
+#power{width:120px;accent-color:#d3a85d}#help{position:absolute;z-index:4;bottom:95px;left:50%;transform:translateX(-50%);background:#152522cc;border-radius:10px;padding:8px 12px;font-size:13px;text-align:center}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:#101817;z-index:10;font-size:20px}
+</style></head>
+<body>
+<div id="loading">Preparando o campo de A Chave…</div>
+<div id="hud"><div class="panel"><div>A CHAVE · VR</div><div id="score">Puntos: 0</div></div><div class="panel" id="message">Colócate detrás da liña e lanza os pellos.</div></div>
+<div id="help">PC: apunta co rato e pulsa LANZAR · Móbil: arrastra para apuntar e solta</div>
+<div id="controls"><label>Potencia <input id="power" type="range" min="35" max="100" value="70"></label><button id="throw">LANZAR</button><button class="secondary" id="reset">Reiniciar</button><button class="secondary" id="vr">Entrar en VR</button></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/loaders/GLTFLoader.js';
+import {VRButton} from 'https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/webxr/VRButton.js';
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9ab5ad); scene.fog=new THREE.Fog(0x9ab5ad,25,65);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,100);camera.position.set(0,1.65,4.5);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.xr.enabled=true;renderer.shadowMap.enabled=true;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe4f5ff,0x596046,2));let light=new THREE.DirectionalLight(0xffffff,2.4);light.position.set(-4,8,5);light.castShadow=true;scene.add(light);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(45,50),new THREE.MeshStandardMaterial({color:0x718a68,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.z=-8;floor.receiveShadow=true;scene.add(floor);
+function line(x1,z1,x2,z2,color=0xffffff){let g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1,.015,z1),new THREE.Vector3(x2,.015,z2)]);scene.add(new THREE.Line(g,new THREE.LineBasicMaterial({color})))}
+line(-3.2,0,3.2,0,0xffe6a5); // throw line
+// Simple field markings, backdrop & crowd-free school environment
+let back=new THREE.Mesh(new THREE.BoxGeometry(28,4,.5),new THREE.MeshStandardMaterial({color:0x829b91}));back.position.set(0,2,-20);scene.add(back);
+for(let x=-12;x<=12;x+=2){let post=new THREE.Mesh(new THREE.BoxGeometry(.08,3,.08),new THREE.MeshStandardMaterial({color:0x536e61}));post.position.set(x,1,-17.5);scene.add(post)}
+// target model, centered at distance ~10m behind line
+const keyRoot=new THREE.Group();keyRoot.position.set(0,0,-10.5);scene.add(keyRoot);
+let loader=new GLTFLoader();let key;let keyBox=new THREE.Box3();
+loader.load('./a_chave.glb',g=>{key=g.scene;key.scale.set(1,1,1);keyRoot.add(key);keyBox.setFromObject(key);document.getElementById('loading').style.display='none';},undefined,e=>{document.getElementById('loading').textContent='Non se puido cargar a chave 3D. Comproba que a_chave.glb está xunto ao HTML.'});
+// pello visible mesh and throw animation simulated physics
+const pelloGeo=new THREE.CylinderGeometry(.075,.075,.035,24);pelloGeo.rotateX(Math.PI/2);
+const pelloMat=new THREE.MeshStandardMaterial({color:0x303437,metalness:.65,roughness:.35});
+let score=0, shots=0, active=null,aimYaw=0,aimPitch=0, dragging=false,lastX=0,lastY=0;
+const msg=document.getElementById('message'),scoreEl=document.getElementById('score');
+function updateScore(hit){shots++;if(hit)score++;scoreEl.textContent=`Puntos: ${score} · ${shots} lanzamentos`;msg.textContent=hit?'¡Chave! Acertaches no obxectivo.':'Pello lanzado: non tocou a chave. Axusta a dirección ou potencia.'}
+function makeThrow(origin,dir,power){if(active)return;let p=new THREE.Mesh(pelloGeo,pelloMat);p.position.copy(origin);scene.add(p);active={mesh:p,pos:origin.clone(),vel:dir.clone().multiplyScalar(5+power/16),life:0};}
+function shoot(){if(renderer.xr.isPresenting)return;let origin=camera.position.clone();let dir=new THREE.Vector3(aimYaw,aimPitch,-1).normalize();dir.applyQuaternion(camera.quaternion); // offset view direction
+makeThrow(origin,dir,Number(document.getElementById('power').value));}
+document.getElementById('throw').onclick=shoot;
+document.getElementById('reset').onclick=()=>{score=shots=0;scoreEl.textContent='Puntos: 0';msg.textContent='Colócate detrás da liña e lanza os pellos.';if(active){scene.remove(active.mesh);active=null}};
+function pointerAim(dx,dy){aimYaw+=dx*.003;aimPitch=Math.max(-.35,Math.min(.4,aimPitch-dy*.003))}
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(dragging){pointerAim(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY}});
+renderer.domElement.addEventListener('pointerup',()=>dragging=false);
+// XR controller trigger: throw along controller ray, direction and origin from controller transform
+const c1=renderer.xr.getController(0),c2=renderer.xr.getController(1);scene.add(c1,c2);
+function trigger(controller){controller.addEventListener('select',()=>{let m=new THREE.Matrix4();m.extractRotation(controller.matrixWorld);let d=new THREE.Vector3(0,0,-1).applyMatrix4(m);let o=new THREE.Vector3().setFromMatrixPosition(controller.matrixWorld);makeThrow(o,d,Number(document.getElementById('power').value));});}trigger(c1);trigger(c2);
+document.getElementById('vr').onclick=async()=>{if(!navigator.xr){msg.textContent='Este navegador non ofrece WebXR. Proba Meta Quest Browser ou usa PC/móbil.';return}try{const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});renderer.xr.setSession(session)}catch(e){msg.textContent='Non se puido iniciar VR: '+e.message}};
+document.body.appendChild(VRButton.createButton(renderer));
+function tick(){if(active){active.life+=1/60;active.vel.y-=9.8/60;active.pos.addScaledVector(active.vel,1/60);active.mesh.position.copy(active.pos);
+if(active.pos.y<0||active.life>5){let hit=false;if(key){let targetCenter=new THREE.Vector3();keyBox.getCenter(targetCenter);// model bounds are already in world coordinates; approximate collision volume
+hit=active.pos.distanceTo(targetCenter)<.75; // intentionally simplified collision proxy
+}updateScore(hit);scene.remove(active.mesh);active=null;}}
+renderer.render(scene,camera)}
+renderer.setAnimationLoop(tick);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
