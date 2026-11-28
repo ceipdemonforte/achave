@@ -1,16 +1,17 @@
-A CHAVE VR — prototipo
+A CHAVE VR — rebuild de inicio / prototipo
 
-Contén:
-- index.html: prototipo WebGL, controles PC/móvil e entrada WebXR.
-- a_chave.glb: modelo 3D facilitado polo usuario.
+Archivos:
+- index.html: aplicación WebGL con importmap para Three.js y módulos addons.
+- a_chave.glb: modelo 3D del usuario.
 
-Para probar:
-1. Extrae o ZIP.
-2. Servir a carpeta por HTTPS ou servidor local (non abrir index.html directamente con file://).
-   Por exemplo: python -m http.server 8000 e abrir http://localhost:8000 (para PC).
-3. Para Meta Quest, publica en HTTPS (GitHub Pages/Netlify) e abre o URL no navegador Meta Quest.
-4. Pulsar Entrar en VR; activar o modo VR. Lanza co gatillo de cada controlador.
+Para test PC:
+1. Extraer todos los archivos.
+2. En la carpeta ejecutar: python -m http.server 8000
+3. Abrir http://localhost:8000
 
-Nota: é un prototipo inicial. A detección de acerto usa unha esfera de proximidade ao centro do modelo, non colisións exactas das aspas. Para unha versión escolar final convén incorporar variantes da chave, puntuación configurable, selección de distancia, calibración e tutorial.
+Para teléfono/Meta Quest:
+- Publicar la carpeta en un host HTTPS (GitHub Pages, Netlify, etc.).
+- Abrir URL con navegador Android/Meta Quest Browser.
 
-Selector de modalidades: Vigo (modelo GLB aportado), Santiago tipo Palmela (geometría provisional) e Norte xiratoria (geometría provisional). Estas dúas geometrías alternativas son representacións didácticas simplificadas, non modelos históricos exactos.
+No se debe abrir con file:// para probar el modelo GLB.
+Este prototipo sigue siendo experimental. Usa importmap/CDN (necesita Internet), colisión simplificada y geometría provisional para variantes Santiago/Norte.
