@@ -7,6 +7,7 @@
 #hud{position:absolute;z-index:5;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
 .panel{background:#152522dd;border:1px solid #53675c;border-radius:12px;padding:10px 14px;box-shadow:0 4px 20px #0006}
 #score{font-size:22px;font-weight:800}#message{font-size:14px;max-width:60vw}
+#variant{background:#253a35;color:#eef3eb;border:1px solid #71877c;border-radius:10px;padding:10px;font-weight:700}
 #controls{position:absolute;z-index:6;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:9px;align-items:center;flex-wrap:wrap;justify-content:center}
 button{border:0;border-radius:12px;background:#d3a85d;color:#181b18;padding:12px 16px;font-weight:800;font-size:15px;cursor:pointer}
 button.secondary{background:#253a35;color:#eef3eb;border:1px solid #71877c}
@@ -17,13 +18,13 @@ button.secondary{background:#253a35;color:#eef3eb;border:1px solid #71877c}
 <div id="loading">Preparando o campo de A Chave…</div>
 <div id="hud"><div class="panel"><div>A CHAVE · VR</div><div id="score">Puntos: 0</div></div><div class="panel" id="message">Colócate detrás da liña e lanza os pellos.</div></div>
 <div id="help">PC: apunta co rato e pulsa LANZAR · Móbil: arrastra para apuntar e solta</div>
-<div id="controls"><label>Potencia <input id="power" type="range" min="35" max="100" value="70"></label><button id="throw">LANZAR</button><button class="secondary" id="reset">Reiniciar</button><button class="secondary" id="vr">Entrar en VR</button></div>
+<div id="controls"><select id="variant"><option value="vigo">Chave de Vigo · Aspas</option><option value="santiago">Chave de Santiago · Palmela</option><option value="norte">Chave do Norte · Xiratoria</option></select><label>Potencia <input id="power" type="range" min="35" max="100" value="70"></label><button id="throw">LANZAR</button><button class="secondary" id="reset">Reiniciar</button><button class="secondary" id="vr">Entrar en VR</button></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
 import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/loaders/GLTFLoader.js';
 import {VRButton} from 'https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/webxr/VRButton.js';
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9ab5ad); scene.fog=new THREE.Fog(0x9ab5ad,25,65);
-const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,100);camera.position.set(0,1.65,4.5);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,100);camera.position.set(0,1.65,7.8);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.xr.enabled=true;renderer.shadowMap.enabled=true;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe4f5ff,0x596046,2));let light=new THREE.DirectionalLight(0xffffff,2.4);light.position.set(-4,8,5);light.castShadow=true;scene.add(light);
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(45,50),new THREE.MeshStandardMaterial({color:0x718a68,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.z=-8;floor.receiveShadow=true;scene.add(floor);
@@ -35,7 +36,15 @@ for(let x=-12;x<=12;x+=2){let post=new THREE.Mesh(new THREE.BoxGeometry(.08,3,.0
 // target model, centered at distance ~10m behind line
 const keyRoot=new THREE.Group();keyRoot.position.set(0,0,-10.5);scene.add(keyRoot);
 let loader=new GLTFLoader();let key;let keyBox=new THREE.Box3();
-loader.load('./a_chave.glb',g=>{key=g.scene;key.scale.set(1,1,1);keyRoot.add(key);keyBox.setFromObject(key);document.getElementById('loading').style.display='none';},undefined,e=>{document.getElementById('loading').textContent='Non se puido cargar a chave 3D. Comproba que a_chave.glb está xunto ao HTML.'});
+loader.load('./a_chave.glb',g=>{key=g.scene;key.scale.set(1,1,1);keyRoot.add(key);keyBox.setFromObject(key);document.getElementById('loading').style.display='none';selectVariant('vigo');},undefined,e=>{document.getElementById('loading').textContent='Non se puido cargar a chave 3D. Comproba que a_chave.glb está xunto ao HTML.'});
+// Procedural placeholder geometry for the two alternate traditional variants.
+const alternatives=new THREE.Group();keyRoot.add(alternatives);
+function metal(color=0x9ba5a8){return new THREE.MeshStandardMaterial({color,metalness:.75,roughness:.3})}
+function buildPalmela(){let g=new THREE.Group(),m=metal();let shaft=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,1.35,16),m);shaft.position.y=.7;g.add(shaft);let plate=new THREE.Mesh(new THREE.BoxGeometry(.8,.42,.12),m);plate.position.set(0,1.18,0);g.add(plate);let fin=new THREE.Mesh(new THREE.ConeGeometry(.36,.42,5),m);fin.rotation.z=Math.PI;fin.position.set(0,1.48,0);g.add(fin);return g}
+function buildRotary(){let g=new THREE.Group(),m=metal();let stem=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,1.5,16),m);stem.position.y=.75;g.add(stem);let hub=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),m);hub.position.y=1.15;g.add(hub);for(let i=0;i<4;i++){let arm=new THREE.Mesh(new THREE.BoxGeometry(.85,.09,.13),m);arm.position.set(0,1.15,0);arm.rotation.y=i*Math.PI/2;g.add(arm)}return g}
+const palmela=buildPalmela(),rotary=buildRotary();alternatives.add(palmela,rotary);
+function selectVariant(v){if(key)key.visible=(v==='vigo');palmela.visible=(v==='santiago');rotary.visible=(v==='norte');msg.textContent=v==='vigo'?'Modalidade de Vigo: chave con aspas.':v==='santiago'?'Modalidade de Santiago: tipo Palmela.':'Modalidade do Norte: chave xiratoria.';}
+document.getElementById('variant').addEventListener('change',e=>selectVariant(e.target.value));
 // pello visible mesh and throw animation simulated physics
 const pelloGeo=new THREE.CylinderGeometry(.075,.075,.035,24);pelloGeo.rotateX(Math.PI/2);
 const pelloMat=new THREE.MeshStandardMaterial({color:0x303437,metalness:.65,roughness:.35});
@@ -57,10 +66,9 @@ function trigger(controller){controller.addEventListener('select',()=>{let m=new
 document.getElementById('vr').onclick=async()=>{if(!navigator.xr){msg.textContent='Este navegador non ofrece WebXR. Proba Meta Quest Browser ou usa PC/móbil.';return}try{const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});renderer.xr.setSession(session)}catch(e){msg.textContent='Non se puido iniciar VR: '+e.message}};
 document.body.appendChild(VRButton.createButton(renderer));
 function tick(){if(active){active.life+=1/60;active.vel.y-=9.8/60;active.pos.addScaledVector(active.vel,1/60);active.mesh.position.copy(active.pos);
-if(active.pos.y<0||active.life>5){let hit=false;if(key){let targetCenter=new THREE.Vector3();keyBox.getCenter(targetCenter);// model bounds are already in world coordinates; approximate collision volume
-hit=active.pos.distanceTo(targetCenter)<.75; // intentionally simplified collision proxy
-}updateScore(hit);scene.remove(active.mesh);active=null;}}
+if(active.pos.y<0||active.life>5){let hit=false;let targetCenter=new THREE.Vector3(0,1.05,0).add(keyRoot.position);hit=active.pos.distanceTo(targetCenter)<.85; // simplified hit proxy for all selectable variants
+updateScore(hit);scene.remove(active.mesh);active=null;}}
 renderer.render(scene,camera)}
-renderer.setAnimationLoop(tick);
+renderer.setAnimationLoop(()=>{if(document.getElementById('variant').value==='norte'&&rotary.visible)rotary.rotation.y+=.012;tick()});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
